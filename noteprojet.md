@@ -2,67 +2,67 @@
 
 App d'apprentissage de vocabulaire fr-de-bernois, pour 2 utilisateurs (superdoudou, superpierrot).
 
-## État actuel (fonctionnel)
+## État actuel (FONCTIONNEL, migration Supabase TERMINÉE)
 
 ### Architecture : 3 fichiers
 - `index.html` : structure, sections-pages (login, wörterbuech, spiel, hinzufuegen) + modale d'édition
-- `app.js` : données + logique
-- `stil.css` : style, adapté mobile
+  - Charge Supabase JS (CDN) puis `app.js?v=N`
+- `app.js` : connexion base + logique
+- `stil.css` : style, adapté mobile, polices réduites
+
+### Backend : Supabase (partagé entre les 2 utilisateurs)
+- Projet : https://supabase.com/dashboard/project/wyjkpbkrmaskjpopghvv
+- URL API : https://wyjkpbkrmaskjpopghvv.supabase.co
+- Clé publique (publishable) dans app.js — c'est normal qu'elle soit visible
+- Tables :
+  - `benutzer` (id int8 auto PK, username, passwort) — 1=superdoudou, 2=superpierrot
+  - `lexikon` (id int8 auto PK, bd, de, fr, type, teil, hilfswverb, lastidu, datum)
+    - teil = déterminant (dr/t/ds) pour les noms, participe pour les verbes, "-" sinon
+    - hilfswverb = "haa" ou "sii" (verbes seulement)
+    - lastidu = id benutzer du dernier modificateur, datum = date modif
+  - `ergebnisse` (idw, idu — PK composée, totalbefr, rechtbefr, totalfrbe, rechtfrbe)
+- Policies RLS "tout_le_monde" : for all to anon using (true) with check (true) sur les 3 tables
 
 ### Fonctionnalités
-- **Login** : superdoudou / vivelesdentsdumidi, superpierrot / vivelespyrenees
-  - Connexion PERSISTANTE : `localStorage.setItem("userId", ...)` (pas sessionStorage)
-  - Déconnexion : `localStorage.removeItem("userId")`
-- **Navigation par hash URLs** : `#worterbuech`, `#spiel`, `#hinzufuegen` — bouton précédent du navigateur fonctionne, URLs partageables
-- **Menu burger** (☰/✕) en haut + nom d'utilisateur + bouton Abmälde
+- **Login** : vérifié dans la table benutzer (async), connexion PERSISTANTE (localStorage "userId")
+- **Navigation par hash URLs** (#worterbuech, #spiel, #hinzufuegen) + menu burger (☰/✕)
 - **Wörterbuech** :
-  - 3 colonnes : bd (-->fr), de, fr (-->bd)
-  - Cellules bd et fr colorées en vert (gradient gauche→droite) selon % de réussite
-  - Recherche + filtre par type (name/verbe/alli)
-  - Tri par clic sur en-têtes (⇅)
-  - Verbes : participe affiché sous l'infinitif
-  - Clic sur une ligne → modale d'édition (même formulaire que l'ajout)
+  - 3 colonnes : bd(>fr), de, fr(>bd)
+  - Cellules bd et fr colorées en vert (gradient) selon % de réussite
+  - Recherche + filtre par type, tri par clic sur en-têtes
+  - Verbes : participe + auxiliaire (haa/sii) affichés sous l'infinitif
+  - Clic sur une ligne → modale d'édition (pré-remplie, y compris hilfswverb)
 - **Spiel** :
-  - Choix direction (Be→Fr / Fr→Be)
-  - 4 cases chiffrées : nii Wort (total=0), schlächt (<1/3), mìtu, guet (>2/3) — max affiché à droite, saisie auto-limitée
-  - Déroulement : mot → bouton "Zeige" → réponse → Yahoooo!/Neiiii! → mot suivant automatiquement
-  - Fin : Punkti + bouton "Niu Runde"
-  - Stats écrites immédiatement
-- **Hinzufuegen** : nom (dropdown déterminant dr/t/ds), verbe (infinitif + participe), anders
-- **Données** : localStorage (`ergebnisse`, `lexikon`) — persiste sur l'appareil, PAS partagé entre utilisateurs
+  - Direction Be→Fr / Fr→Be
+  - 4 cases chiffrées (nii/schlächt/mìtu/guet), max affiché, cases vidées à chaque retour
+  - Question : Be→Fr = inf bd · partizip (haa/sii) ou artikel+bd ; Fr→Be = fr / de
+  - Réponse : l'autre côté complet (partizip + auxiliaire pour les verbes)
+  - Fin : Punkti + 2 boutons empilés : "Niu Runde (glychi Richtigig)" / "Niu Runde (umgchert)"
+    → rejouent les MÊMES mots (spielGespichert) remélangés, même sens ou inversé
+  - Stats écrites immédiatement via upsert (idw, parseInt(idu), onConflict "idw,idu")
+- **Hinzufuegen** : nom (dropdown dr/t/ds), verbe (inf + partizip + dropdown haa/sii/?), anders
+  - id généré par la base ; lastidu enregistré à chaque ajout/modif
 
-### Astuce cache
-`<script src="app.js?v=N">` — incrémenter N à chaque modif d'app.js pour forcer le rechargement.
+### Pièges rencontrés (pour mémoire)
+- Cache navigateur : incrémenter `?v=N` à chaque modif d'app.js (actuellement ~v16)
+- idu du localStorage est une CHAÎNE → toujours parseInt(idu) dans les requêtes
+- ladeDaten : ne charger ergebnisses que si idu existe (sinon NaN)
+- Une seule définition par fonction (pas de doublons collés) — sinon SyntaxError
+- await uniquement dans les fonctions async
+- PK composée ergebnisses : à créer en SQL, l'interface graphique ajoute des FK parasites
 
 ### Dev local
-`python -m http.server 8000` → http://localhost:8000 (Ctrl+Shift+R pour forcer le rechargement)
+`python -m http.server 8000` → http://localhost:8000 (Ctrl+Shift+R pour forcer)
 
-## Prochaine étape : migration Supabase (base de données en ligne)
+## Idées pour plus tard (pas fait)
+- Afficher qui a modifié un mot en dernier (lastidu → username) dans le lexique/modale
+- Conjugaison complète dans la réponse du jeu ("er isch ggange" / "er hät gfouget")
+- Durcir les policies RLS (actuellement tout est ouvert à la clé publique)
+- Supprimer des mots (bouton dans la modale) — pas encore implémenté
 
-### Objectif
-Lexique + scores partagés en temps réel entre les 2 utilisateurs.
-
-### Fait
-- Projet Supabase créé (Data API activée, "Grant API access" + "Enable RLS" cochés)
-
-### À faire
-1. **Tables** (Table Editor) :
-   - `benutzer` (id int8 PK, username text, passwort text)
-   - `lexikon` (id int8 PK, bd, de, fr, type, teil — tous text sauf id)
-   - `ergebnisse` (idw int8, idu int8, totalbefr, rechtbefr, totalfrbe, rechtfrbe int4 — PK composée idw+idu, pas de colonne id simple)
-2. **Policies RLS** sur chaque table : "Enable all for anonymous" (SELECT, INSERT, UPDATE)
-3. **Récupérer** : URL du projet + clé API publique (Project Settings → API)
-4. **Code** :
-   - `index.html` : ajouter `<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>` avant app.js
-   - `app.js` : `const db = supabase.createClient("URL", "CLE");`
-   - Remplacer la couche localStorage : `ladeDaten` lit les tables, `antworte`/`hinzuefüge` écrivent via `db.from(...)`
-   - `ergebnisse` peut rester vide : lignes créées à la demande (`assureErgebnisse()` ou upsert dans antworte) — niveau() traite total=0 comme "neu"
-   - Attention : appels asynchrones (await) → prévoir chargement au démarrage avant le jeu
-5. **Tester en local d'abord** (marche tel quel avec python http.server), vérifier dans le Table Editor que les écritures arrivent
-6. **Puis push GitHub** → en ligne
-
-### Déploiement
+## Déploiement
 ```powershell
+cd C:\Users\User\kDrive3\kdrivedavidmoreau\deutsch\berndutsch
 git add .
 git commit -m "..."
 git push
