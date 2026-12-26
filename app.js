@@ -1,16 +1,11 @@
 // ================= DATEN =================
-const benutzer = [
-    { id: 1, username: "superdoudou",  passwort: "vivelesdentsdumidi" },
-    { id: 2, username: "superpierrot", passwort: "vivelespyrenees" }
-];
-
-let lexikon = [
-    { id: 1, bd: "Aabe",   de: "Abend",     fr: "Soir",   type: "name",   teil: "der" },
-    { id: 2, bd: "gaa",    de: "gehen",     fr: "aller",  type: "verbe",  teil: "ggange" },
-    { id: 3, bd: "foug",   de: "gehorchen", fr: "obéir",  type: "verbe",  teil: "gfouget" },
-    { id: 4, bd: "füecht", de: "feucht",    fr: "humide", type: "anders", teil: "-" },
-    { id: 5, bd: "Ggnìk",  de: "Genick",    fr: "nuque",  type: "name",   teil: "ds" }
-];
+const db = supabase.createClient(
+    "https://wyjkpbkrmaskjpopghvv.supabase.co",
+    "sb_publishable_w6bgXeI2xqXhlgEIAGM-uA_fuGDUueD"
+);
+let idu = localStorage.getItem("userId");
+let benutzer = [];   
+let lexikon = [];
 
 // Ergebnisse: ergebnisse[idWort][idUser] -> { totalBeFr, rechtBeFr, totalFrBe, rechtFrBe }
 let ergebnisse = {};
@@ -24,21 +19,67 @@ function initErgebnisse() {
     });
 }
 
-function ladeDaten() {
-    const g = localStorage.getItem("ergebnisse");
-    if (g) ergebnisse = JSON.parse(g);
-    const l = localStorage.getItem("lexikon");
-    if (l) lexikon = JSON.parse(l);
-    initErgebnisse();
+
+async function login() {
+    const n = document.getElementById("username").value.trim();
+    const p = document.getElementById("passwort").value;
+    const { data } = await db.from("benutzer")
+        .select("*").eq("username", n).eq("passwort", p);
+    if (data && data.length === 1) {
+        localStorage.setItem("userId", data[0].id);
+        idu = data[0].id;
+        await ladeDaten();          // recharge benutzer, lexikon ET les scores du user
+        zeigeSeite("menu");
+    } else {
+        document.getElementById("fehler").textContent = "Falschi Agobe.";
+    }
 }
-function speichereDaten() {
-    localStorage.setItem("ergebnisse", JSON.stringify(ergebnisse));
-    localStorage.setItem("lexikon", JSON.stringify(lexikon));
+
+async function ladeDaten() {
+    const { data: b } = await db.from("benutzer").select("*").order("id");
+    benutzer = b;
+
+    const { data: lex } = await db.from("lexikon").select("*").order("id");
+    lexikon = lex;
+
+    // Pas loggé -> pas de scores à charger
+    if (!idu) return;
+
+    const { data: erg, error: ergError } = await db.from("ergebnisse")
+        .select("*")
+        .eq("idu", parseInt(idu));
+    if (ergError) console.log("Erreur ergebnisse:", ergError.message);
+    ergebnisse = {};
+    initErgebnisse();
+    (erg || []).forEach(r => {
+        if (ergebnisse[r.idw]) {
+            ergebnisse[r.idw][r.idu] = {
+                totalBeFr: r.totalbefr, rechtBeFr: r.rechtbefr,
+                totalFrBe: r.totalfrbe, rechtFrBe: r.rechtfrbe
+            };
+        }
+    });
+}
+
+
+async function antworte(ja) {
+    const e = ergebnisse[aktuelle.id][idu];
+    e["total" + richtung]++;
+    if (ja) e["recht" + richtung]++;
+    richtige += ja ? 1 : 0;
+    total++;
+
+    const cols = richtung === "BeFr"
+        ? { totalbefr: e.totalBeFr, rechtbefr: e.rechtBeFr }
+        : { totalfrbe: e.totalFrBe, rechtfrbe: e.rechtFrBe };
+    await db.from("ergebnisse")
+        .upsert({ idw: aktuelle.id, idu: parseInt(idu), ...cols }, { onConflict: "idw,idu" });
+
+    naechstes();
 }
 
 
 // ================= NAVIGATION =================
-let idu = localStorage.getItem("userId");
 
 function menü() {
     const nav = document.getElementById("hauptmenü");
@@ -88,19 +129,6 @@ function abmälde() {
     location.reload();
 }
 
-// ================= LOGIN =================
-function login() {
-    const n = document.getElementById("username").value.trim();
-    const p = document.getElementById("passwort").value;
-    const u = benutzer.find(x => x.username === n && x.passwort === p);
-    if (u) {
-        localStorage.setItem("userId", u.id);   // localStorage au lieu de sessionStorage
-        idu = u.id;
-        zeigeSeite("menu");
-    } else {
-        document.getElementById("fehler").textContent = "Falschi Agobe.";
-    }
-}
 
 // ================= WÖRTERBUECH =================
 let sortFeld = "bd", sortRichtigig = 1;
@@ -149,8 +177,8 @@ function zeigeListe() {
         const e = ergebnisse[w.id][idu];
         const pBeFr = pct(e, "BeFr"), pFrBe = pct(e, "FrBe");
         const bdTxt = w.type === "verbe"
-            ? `<b>${mitArtikel(w)}</b><br><small>${w.teil}</small>`
-            : `<b>${mitArtikel(w)}</b>`;
+        ? `<b>${mitArtikel(w)}</b><br><small>${w.teil} (${w.hilfswverb || "?"})</small>`
+        : `<b>${mitArtikel(w)}</b>`;
         return `<tr onclick="bearbeite(${w.id})">
             <td style="background:${farbe(pBeFr)}">${bdTxt}</td>
             <td>${w.de}</td>
@@ -171,6 +199,7 @@ function bearbeite(id) {
     zeigeFelder("m-");
     if (w.type === "name")   document.getElementById("m-artikel").value = w.teil;
     if (w.type === "verbe")  document.getElementById("m-partizip").value = w.teil;
+    if (w.type === "verbe")  document.getElementById("m-hilfs").value = w.hilfswverb || "haa";
     document.getElementById("m-bd").value = w.bd;
     document.getElementById("m-de").value = w.de;
     document.getElementById("m-fr").value = w.fr;
@@ -178,7 +207,7 @@ function bearbeite(id) {
     document.getElementById("modale").style.display = "block";
 }
 
-function spichereModale() {
+async function spichereModale() {
     const w = lexikon.find(x => x.id == bearbeiteId);   // == également
     if (!w) {
         console.log("spichereModale: mot introuvable, bearbeiteId =", bearbeiteId);
@@ -193,6 +222,7 @@ function spichereModale() {
     w.fr = v("m-fr");
     if (t === "name")  w.teil = v("m-artikel");
     if (t === "verbe") w.teil = v("m-partizip");
+    if (t === "verbe")  w.hilfswverb = v("m-hilfs");
     if (t === "anders") w.teil = "-";
 
     const meldung = document.getElementById("m-meldung");
@@ -201,7 +231,13 @@ function spichereModale() {
         meldung.textContent = "Alli Fälder uffülle!";
         return;
     }
-    speichereDaten();
+    if (w.type === "verbe") document.getElementById("m-hilfs").value = w.hilfswverb || "haa";
+    const { error } = await db.from("lexikon")
+
+            .update({ bd: w.bd, de: w.de, fr: w.fr, type: w.type, teil: w.teil,
+                  hilfswverb: w.hilfswverb || null, lastidu: idu })
+            .eq("id", w.id);
+    if (error) { meldung.textContent = error.message; return; }
     schliesseModale();
     zeigeListe();
 }
@@ -229,17 +265,25 @@ function zeigeFelder(prefix = "") {
     const t = document.getElementById(prefix + "type").value;
     let f = "";
     if (t === "name")   f = feldArtikel(prefix) + feld(prefix, "bd", "Bärndütsch") + feld(prefix, "de", "Deutsch") + feld(prefix, "fr", "Französisch");
-    if (t === "verbe")  f = feld(prefix, "bd", "Bärndütsch (Infinitiv)") + feld(prefix, "partizip", "Partizip (bd)") + feld(prefix, "de", "Deutsch (Infinitiv)") + feld(prefix, "fr", "Französisch");
+    if (t === "verbe")  f = feld(prefix, "bd", "Bärndütsch (Infinitiv)")
+        + feld(prefix, "partizip", "Partizip (bd)")
+        + `<select id="${prefix}hilfs">
+            <option value="">hàà/sii ?</option>
+            <option value="haa">haa</option>
+            <option value="sii">sii</option>
+        </select>`
+        + feld(prefix, "de", "Deutsch (Infinitiv)") + feld(prefix, "fr", "Französisch");
     if (t === "anders") f = feld(prefix, "bd", "Bärndütsch") + feld(prefix, "de", "Deutsch") + feld(prefix, "fr", "Französisch");
     document.getElementById(prefix + "felder").innerHTML = f;
 }
 
-function hinzuefüge() {
+
+async function hinzuefüge() {
     const t = document.getElementById("type").value;
     const v = i => document.getElementById(i).value.trim();
-    const neueId = Math.max(...lexikon.map(w => w.id)) + 1;
+
     const teil = t === "name" ? v("artikel") : t === "verbe" ? v("partizip") : "-";
-    const wort = { id: neueId, bd: v("bd"), de: v("de"), fr: v("fr"), type: t, teil: teil };
+    const wort = { bd: v("bd"), de: v("de"), fr: v("fr"), type: t, teil: teil };
 
     const meldung = document.getElementById("meldung");
     if (!wort.bd || !wort.de || !wort.fr) {
@@ -247,9 +291,16 @@ function hinzuefüge() {
         meldung.textContent = "Alli Fälder uffülle!";
         return;
     }
-    lexikon.push(wort);
+
+    const { data, error } = await db.from("lexikon")
+        .insert({ bd: wort.bd, de: wort.de, fr: wort.fr, type: wort.type,
+                  teil: wort.teil, hilfswverb: t === "verbe" ? v("hilfs") : null,
+                  lastidu: idu })
+        .select();
+    if (error) { meldung.style.color = "#d1242f"; meldung.textContent = error.message; return; }
+
+    lexikon.push(data[0]);
     initErgebnisse();
-    speichereDaten();
     meldung.style.color = "#2ea44f";
     meldung.textContent = "Gspeicheret! ✅";
     zeigeFelder();
@@ -258,10 +309,10 @@ function hinzuefüge() {
 
 
 
-
 // ================= SPIEL =================
 let richtung, aktuelle, richtige = 0, total = 0;
 let spielListe = [];
+let spielGespichert = [];
 
 function niveau(w) {
     const e = ergebnisse[w.id][idu];
@@ -290,12 +341,35 @@ function begrenze(idInput, idMax) {
     if (parseInt(input.value) > max) input.value = max;
 }
 
+function frageText(w) {
+    if (richtung === "BeFr") {
+        if (w.type === "verbe") return w.bd + " · " + w.teil + " (" + (w.hilfswverb || "?") + ")";
+        return mitArtikel(w);
+    }
+    // côté fr : fr + de
+    return w.fr + " / " + w.de;
+}
+
+function antwortText(w) {
+    if (richtung === "BeFr") {
+        // fr + de
+        return w.fr + " / " + w.de;
+    }
+    // côté bd complet : partizip (+hilfsverb) pour les verbes, artikel + bd, puis de
+    if (w.type === "verbe") return w.teil + " (" + (w.hilfswverb || "?") + ") · " + mitArtikel(w) + " / " + w.de;
+    return mitArtikel(w) + " / " + w.de;
+}
+
 // Réinitialise l'affichage du jeu à chaque arrivée sur la page
 function resetSpiel() {
     document.getElementById("karte").style.display = "none";
     document.getElementById("spiel-auswahl").style.display = "block";
     spielListe = [];
     aktuelle = null;
+    // vider les cases
+    ["anz-neu", "anz-schlecht", "anz-mittel", "anz-gut"].forEach(id => {
+        document.getElementById(id).value = "";
+    });
     berechneMax();
 }
 
@@ -325,6 +399,21 @@ function startSpiel() {
 
     if (spielListe.length === 0) return;
 
+    spielGespichert = [...spielListe];   // copie pour les rejouer
+
+    richtige = 0; total = 0;
+    document.getElementById("spiel-auswahl").style.display = "none";
+    document.getElementById("karte").style.display = "block";
+    naechstes();
+}
+
+function neuiRunde(umgchert) {
+    if (umgchert) {
+        richtung = richtung === "BeFr" ? "FrBe" : "BeFr";
+        document.getElementById("richtung").value = richtung;
+    }
+    // remélanger les mêmes mots
+    spielListe = [...spielGespichert].sort(() => Math.random() - 0.5);
     richtige = 0; total = 0;
     document.getElementById("spiel-auswahl").style.display = "none";
     document.getElementById("karte").style.display = "block";
@@ -336,8 +425,17 @@ function naechstes() {
     document.getElementById("knoepp").style.display = "none";
     document.getElementById("antwort").textContent = "";
 
+
     if (spielListe.length === 0) {
+        if (spielListe.length === 0) {
         document.getElementById("frage").textContent = "Fertig! 🎉";
+        document.getElementById("antwort").innerHTML =
+            "Punkti: " + richtige + "/" + total +
+            "<br><button onclick='neuiRunde(false)'>Niu Runde (glychi Richtigig)</button>" +
+            "<button onclick='neuiRunde(true)'>Niu Runde (umgchert)</button>";
+        document.getElementById("zeige").style.display = "none";
+        return;
+    }
         document.getElementById("antwort").innerHTML = "Punkti: " + richtige + "/" + total +
             "<br><button onclick='resetSpiel()'>Niu Runde</button>";
         document.getElementById("knoepp").style.display = "none";
@@ -345,28 +443,18 @@ function naechstes() {
     }
 
     aktuelle = spielListe.pop();
-    document.getElementById("frage").textContent =
-        richtung === "BeFr" ? mitArtikel(aktuelle) : aktuelle.fr;
+    document.getElementById("frage").textContent = frageText(aktuelle);
     document.getElementById("zeige").style.display = "block";
 }
 
 function zeigeAntwort() {
     document.getElementById("zeige").style.display = "none";
     document.getElementById("antwort").innerHTML =
-        "✅ " + mitArtikel(aktuelle) + " / " + aktuelle.de + " / " + aktuelle.fr;
+        document.getElementById("antwort").innerHTML =
+        "✅ " + antwortText(aktuelle);
     document.getElementById("knoepp").style.display = "block";
 }
 
-
-function antworte(ja) {
-    const e = ergebnisse[aktuelle.id][idu];
-    e["total" + richtung]++;
-    if (ja) e["recht" + richtung]++;
-    richtige += ja ? 1 : 0;
-    total++;
-    speichereDaten();
-    naechstes();   // directement au mot suivant
-}
 
 
 
@@ -374,8 +462,10 @@ function antworte(ja) {
 
 
 // ================= START =================
-ladeDaten();
-ladeSeite();
-document.getElementById("passwort").addEventListener("keydown", e => {
-    if (e.key === "Enter") login();
+window.addEventListener("DOMContentLoaded", async () => {
+    await ladeDaten();
+    ladeSeite();
+    document.getElementById("passwort").addEventListener("keydown", e => {
+        if (e.key === "Enter") login();
+    });
 });

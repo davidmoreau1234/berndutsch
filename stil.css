@@ -7,31 +7,52 @@ body {
     padding: 1rem;
     background: #f0f2f5;
     color: #24292f;
+    font-size: 0.9rem;
 }
 
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-h1 { font-size: 1.4rem; }
+h1 { font-size: 1rem; }
 
 /* Seiten: nur eine sichtbar */
 .seite { display: none; margin-top: 1.5rem; }
 .seite.aktiv { display: block; }
 
-/* Login */
-.box {
-    background: white;
-    padding: 2rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-    max-width: 320px;
-    margin: 3rem auto;
+/* Header: burger + nom + abmälde sur une ligne */
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
 }
+#burgi, #burgi-zu {
+    width: auto; padding: 0.3rem 0.7rem; margin: 0; font-size: 1.1rem;
+    background: white; color: #24292f; border: 1px solid #ccc;
+}
+#abmälde {
+    width: auto; padding: 0.3rem 0.8rem; margin: 0; font-size: 0.7rem;
+}
+#benutzer-name { flex: 1; text-align: right; font-size: 0.75rem; color: #57606a; }
 
-/* Menü */
+/* Menü burger */
+#hauptmenü {
+    display: none;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-top: 0.5rem;
+}
+#hauptmenü a {
+    display: block;
+    padding: 0.8rem;
+    background: white;
+    border-radius: 6px;
+    text-decoration: none;
+    color: #24292f;
+    font-size: 0.9rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    cursor: pointer;
+}
+#hauptmenü a:hover { background: #e9ecef; }
+
+/* Menü (ancienne page) */
 #seite-menu a {
     display: block;
     padding: 1rem;
@@ -46,6 +67,16 @@ h1 { font-size: 1.4rem; }
 }
 #seite-menu a:hover { background: #e9ecef; }
 
+/* Login */
+.box {
+    background: white;
+    padding: 2rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    max-width: 320px;
+    margin: 3rem auto;
+}
+
 /* Formulare */
 input, select, button {
     width: 100%;
@@ -53,7 +84,7 @@ input, select, button {
     margin: 0.3rem 0;
     border: 1px solid #ccc;
     border-radius: 4px;
-    font-size: 1rem;
+    font-size: 0.9rem;
 }
 
 button {
@@ -67,10 +98,25 @@ button.ja   { background: #2ea44f; width: auto; padding: 0.8rem 2.5rem; }
 button.nein { background: #d1242f; width: auto; padding: 0.8rem 2.5rem; }
 #spiel-auswahl button, #weiter button { width: auto; padding: 0.6rem 2rem; }
 
+/* Boutons de fin de jeu, empilés */
+#antwort button {
+    width: 100%;
+    max-width: 280px;
+    display: block;
+    margin: 0.4rem auto;
+    padding: 0.6rem 1rem;
+    font-size: 0.9rem;
+}
+
 /* Tabelle */
-table { width: 100%; border-collapse: collapse; background: white; }
-th, td { border: 1px solid #ddd; padding: 0.5rem; text-align: left; }
-th { background: #e9ecef; }
+table { width: 100%; border-collapse: collapse; background: white; font-size: 0.8rem; }
+th, td { border: 1px solid #ddd; padding: 0.3rem; text-align: left; }
+th { background: #e9ecef; cursor: pointer; user-select: none; }
+
+/* Recherche + filtre sur une ligne */
+.suche-zeile { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
+.suche-zeile input { flex: 1; margin: 0; }
+.suche-zeile select { width: auto; margin: 0; }
 
 /* Spiel */
 #seite-spiel { text-align: center; }
@@ -80,28 +126,7 @@ th { background: #e9ecef; }
     padding: 2rem;
     box-shadow: 0 1px 3px rgba(0,0,0,0.08);
 }
-.gross { font-size: 1.6rem; font-weight: bold; }
-
-.fehler { color: #d1242f; text-align: center; min-height: 1.2rem; }
-#meldung { min-height: 1.2rem; }
-
-#hauptmenü {
-    display: none;
-    flex-direction: column;
-    gap: 0.3rem;
-    margin-top: 0.5rem;
-}
-#hauptmenü a {
-    display: block;
-    padding: 0.8rem;
-    background: white;
-    border-radius: 6px;
-    text-decoration: none;
-    color: #24292f;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-    cursor: pointer;
-}
-#hauptmenü a:hover { background: #e9ecef; }
+.gross { font-size: 1.3rem; font-weight: bold; }
 
 .zahl-zeile {
     display: flex;
@@ -109,54 +134,12 @@ th { background: #e9ecef; }
     gap: 0.5rem;
     margin: 0.6rem 0;
 }
-.zahl-zeile label {
-    flex: 1;
-    text-align: left;
-}
+.zahl-zeile label { flex: 1; text-align: left; font-size: 0.8rem; }
 .zahl-zeile input { width: 70px; margin: 0; }
-.max { color: #57606a; font-size: 0.85rem; min-width: 50px; }
+.max { color: #57606a; font-size: 0.75rem; min-width: 50px; }
 
-/* Bouton abmälde plus petit, en haut à droite */
-#abmälde {
-    width: auto;
-    padding: 0.3rem 0.8rem;
-    font-size: 0.8rem;
-    margin: 0;
-}
-
-/* Recherche + filtre sur une ligne */
-.suche-zeile { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
-.suche-zeile input { flex: 1; margin: 0; }
-.suche-zeile select { width: auto; margin: 0; }
-
-/* Colonnes cliquables */
-th { cursor: pointer; user-select: none; }
-
-/* Adaptation mobile */
-@media (max-width: 600px) {
-    body { padding: 0.5rem; }
-    h1 { font-size: 1.1rem; }
-    table { font-size: 0.85rem; }
-    th, td { padding: 0.35rem; }
-    .gross { font-size: 1.3rem; }
-    button.ja, button.nein { padding: 0.6rem 1.5rem; }
-    #hauptmenü a { font-size: 0.9rem; padding: 0.5rem; }
-}
-
-/* Header: burger + nom + abmälde sur une ligne */
-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-#burgi, #burgi-zu {
-    width: auto; padding: 0.3rem 0.7rem; margin: 0; font-size: 1.1rem;
-    background: white; color: #24292f; border: 1px solid #ccc;
-}
-#abmälde { width: auto; padding: 0.3rem 0.8rem; font-size: 0.8rem; margin: 0; }
-#benutzer-name { flex: 1; text-align: right; font-size: 0.85rem; color: #57606a; }
-#titel { flex: 1; }
-h1 { font-size: 1.2rem; }
+.fehler { color: #d1242f; text-align: center; min-height: 1.2rem; }
+#meldung { min-height: 1.2rem; }
 
 /* Modale */
 #modale {
@@ -166,4 +149,14 @@ h1 { font-size: 1.2rem; }
 .modale-inhalt {
     background: white; border-radius: 8px; padding: 1.5rem;
     width: 90%; max-width: 400px; max-height: 90vh; overflow-y: auto;
+}
+
+/* Adaptation mobile */
+@media (max-width: 600px) {
+    body { padding: 0.5rem; }
+    table { font-size: 0.75rem; }
+    th, td { padding: 0.35rem; }
+    .gross { font-size: 1.1rem; }
+    button.ja, button.nein { padding: 0.6rem 1.5rem; }
+    #hauptmenü a { font-size: 0.85rem; padding: 0.5rem; }
 }
