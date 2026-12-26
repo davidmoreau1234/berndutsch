@@ -347,7 +347,7 @@ function frageText(w) {
         return mitArtikel(w);
     }
     // côté fr : fr + de
-    return w.fr + " / " + w.de;
+    return w.fr;
 }
 
 function antwortText(w) {
